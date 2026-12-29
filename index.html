@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>حدود الصمت</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-family:Tahoma,sans-serif;user-select:none}canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;inset:0;pointer-events:none;color:#f3ebd5;text-shadow:0 2px 3px #000}#topbar{position:absolute;right:28px;top:22px;text-align:right}.town{font-family:Georgia,serif;font-size:27px;letter-spacing:1px}.sub{font-size:11px;color:#e7cf9a;margin-top:4px}.clock{position:absolute;left:28px;top:24px;text-align:center}.clock strong{display:block;font-size:19px}.clock span{font-size:11px;color:#d8c99e}
+#quest{position:absolute;right:28px;bottom:72px;width:260px;border-right:2px solid #b2955b;padding-right:13px}.questtitle{font-size:12px;color:#d7b96f}.questtext{font-size:15px;margin-top:6px}
+#bars{position:absolute;left:25px;bottom:28px;width:210px}.bar{height:7px;background:#17130dcc;margin:7px 0;border:1px solid #c1b58f55}.bar i{display:block;height:100%;width:100%;background:#a92f25}.bar.stamina i{background:#d5b35c}#compass{position:absolute;left:50%;top:18px;transform:translateX(-50%);width:220px;height:26px;overflow:hidden;text-align:center;border-top:1px solid #dbc98f80;color:#ede4c8;font-size:12px}.markers{display:flex;justify-content:space-around;margin-top:5px}.marker{color:#d5ba75}
+#crosshair{position:absolute;left:50%;top:50%;width:5px;height:5px;border:1px solid #eee8d3;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 3px #000}
+#title{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(90deg,#071012cc,#07101255 55%,#071012aa);transition:.8s}.panel{text-align:center;transform:translateY(-10px)}.kicker{font-size:12px;color:#d1b77c;letter-spacing:5px}.name{font-family:Georgia,serif;font-size:70px;color:#e9dfbd;text-shadow:0 4px 12px #000;margin:12px 0}.name small{display:block;font-size:22px;margin-top:7px}.start{pointer-events:auto;border:1px solid #b69a5d;background:#17140db8;color:#efe4bd;padding:13px 34px;font-size:14px;cursor:pointer}.start:hover{background:#8b7041;color:white}.version{position:absolute;bottom:22px;left:28px;font-size:10px;color:#bfb9a7}
+#hint{position:absolute;right:28px;top:96px;color:#e9dfc0;font-size:12px}.touch{display:none;position:absolute;z-index:5}
+@media(max-width:700px){.name{font-size:44px}.clock{left:15px}.town{font-size:20px}#topbar{right:16px}#quest{right:16px;width:220px;bottom:100px}.touch{display:block}.stick{left:18px;bottom:45px;width:110px;height:110px;border:1px solid #ffffff55;border-radius:50%;background:#0002}.stick b{position:absolute;width:42px;height:42px;border-radius:50%;background:#ddd3;left:34px;top:34px}.act{right:22px;bottom:55px;width:70px;height:70px;border-radius:50%;border:1px solid #fff6;background:#0003;color:white;font-size:11px}#compass{width:180px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="hud"><div id="compass"><div class="markers"><span>غربي</span><b class="marker">◆</b><span>شمالي</span><b class="marker">◆</b><span>شرقي</span></div></div><div class="clock"><strong id="time">18:42</strong><span id="weather">غروب صافٍ</span></div><div id="topbar"><div class="town" id="town">سانتا أندريا</div><div class="sub">نيو مكسيكو الغربية • 1899</div></div><div id="hint"></div><div id="quest"><div class="questtitle">المهمة النشطة</div><div class="questtext">رحلة إلى المحطة الشمالية</div></div><div id="bars"><div class="bar"><i id="health"></i></div><div class="bar stamina"><i id="stamina"></i></div></div><div id="crosshair"></div></div>
+<div id="title"><div class="panel"><div class="kicker">توجد حدود كثيرة خلف الأفق</div><div class="name">حدود الصمت<small>ريو دل سانتو</small></div><button class="start" id="start">ابدأ الرحلة</button></div><div class="version">نسخة استكشافية • 1899</div></div>
+<div class="touch stick" id="stick"><b id="knob"></b></div><button class="touch act" id="interact">تفاعل</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const canvas=document.getElementById('c'),r=new THREE.WebGLRenderer({canvas,antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xb66f43);scene.fog=new THREE.FogExp2(0xc28a60,.0008);const camera=new THREE.PerspectiveCamera(62,1,.1,1800);camera.position.set(0,7,24);
+scene.add(new THREE.HemisphereLight(0xffc9a2,0x59422c,1.15));const sun=new THREE.DirectionalLight(0xffb36b,2.4);sun.position.set(-180,260,-120);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=sun.shadow.camera.bottom=-260;sun.shadow.camera.right=sun.shadow.camera.top=260;scene.add(sun);
+function mat(c,rough=1){return new THREE.MeshStandardMaterial({color:c,roughness:rough})}function mesh(g,m,x,y,z,rx=0,ry=0,rz=0){let o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=o.receiveShadow=true;scene.add(o);return o}
+const ground=mesh(new THREE.PlaneGeometry(1400,1400,32,32),mat(0x76694a),0,-.12,0,-Math.PI/2);const pos=ground.geometry.attributes.position;for(let i=0;i<pos.count;i++){let x=pos.getX(i),y=pos.getY(i);pos.setZ(i,(Math.sin(x*.018)*2+Math.cos(y*.023)*1.8+Math.sin((x+y)*.009)*2));}ground.geometry.computeVertexNormals();ground.geometry.attributes.position.needsUpdate=true;
+// road and river
+const roadMat=mat(0x9a8060);const road=mesh(new THREE.PlaneGeometry(16,600),roadMat,0,.02,-250,-Math.PI/2,0,.03);const river=mesh(new THREE.PlaneGeometry(28,900),mat(0x4b6670,.3),-145,.03,-350,-Math.PI/2,0,-.12);
+// mesa walls
+for(let i=-2;i<=2;i++){let m=mesh(new THREE.CylinderGeometry(90,130,70,7),mat(0x7d5540),i*240,35,-420-i*30);m.scale.z=.45;} 
+// distant peaks
+for(let i=-5;i<6;i++)mesh(new THREE.ConeGeometry(65+(i*i%3)*18,160,7),mat(0x684638),i*110,50,-760+i*25);
+function box(x,y,z,sx,sy,sz,c){return mesh(new THREE.BoxGeometry(sx,sy,sz),mat(c),x,y,z)}
+// town
+function building(x,z,w,d,h,c,roof){box(x,h/2,z,w,h,d,c);let r=mesh(new THREE.CylinderGeometry(w*.72,h*.72,h*.3,4),mat(roof||0x5a3d2b),x,h+h*.15,z,0,Math.PI/4);r.scale.z=d/w*.7;}
+building(-38,-20,28,18,18,0xd1b58b,0x4d392c);building(-5,-33,20,15,14,0xb99a70,0x493425);building(35,-21,26,18,18,0xcbb38b,0x5c4030);building(65,-40,24,16,14,0xa98d67,0x44352a);
+// water tower
+box(105,-80,8,2,22,0x6b4b34);box(105,-80,16,14,14,0x6b4b34);
+// church
+building(-82,-65,30,22,28,0xd0bc96,0x3d3428);box(-82,31,-65,4,38,4,0x9f8c68);
+// props: fences, cacti, lamps, carts
+for(let i=-120;i<=120;i+=12){if(Math.abs(i)<25)continue;box(i,2,8-i*.03,.45,4,.45,0x57432d);box(i,2,13-i*.03,.45,4,.45,0x57432d)}
+for(let i=0;i<45;i++){let x=((i*83)%560)-280,z=((i*137)%500)-340;if(Math.abs(x)<100&&z>-180)continue;if(i%3===0){let c=mesh(new THREE.CylinderGeometry(.8,1.2,8,7),mat(0x3d5b3b),x,4,z);let a=mesh(new THREE.CylinderGeometry(.35,.35,5,6),mat(0x4e6945),x-2,7,z,.3,0,0);let b=mesh(new THREE.CylinderGeometry(.35,.35,5,6),mat(0x4e6945),x+2,7,z,-.3,0,0)}else mesh(new THREE.ConeGeometry(4,12,6),mat(0x4a5535),x,6,z)}
+for(let x of [-20,25,62]){box(x,5,-95,1,1,1,0x2c241b);box(x,5,-95,1,1,1,0x2c241b)}
+// horse
+const horse=new THREE.Group();function hm(g,m,x,y,z){let o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;horse.add(o);return o}horse.position.set(-16,0,-70);let dark=mat(0x4a3225);hm(new THREE.BoxGeometry(7,5,13),dark,0,5,0);hm(new THREE.BoxGeometry(3,4,7),dark,0,8,-8);hm(new THREE.BoxGeometry(1.5,8,1.5),dark,-2,2,-4);hm(new THREE.BoxGeometry(1.5,8,1.5),dark,2,2,-4);hm(new THREE.BoxGeometry(1.5,8,1.5),dark,-2,2,4);hm(new THREE.BoxGeometry(1.5,8,1.5),dark,2,2,4);scene.add(horse);
+// character
+const player=new THREE.Group();
+const legs=new THREE.MeshStandardMaterial({color:0x252821,roughness:.9});
+const shirt=new THREE.MeshStandardMaterial({color:0x4b4435,roughness:.9});
+function part(g,m,x,y,z){let o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;player.add(o);return o}
+part(new THREE.CylinderGeometry(.9,.95,3.5,8),legs,-.5,1.75,0);part(new THREE.CylinderGeometry(.9,.95,3.5,8),legs,.5,1.75,0);
+part(new THREE.CylinderGeometry(1.5,1.2,4,8),shirt,0,5,0);part(new THREE.SphereGeometry(.95,12,8),mat(0xb18b68),0,8,0);
+let hat=part(new THREE.CylinderGeometry(1.35,1.35,.25,16),mat(0x4b3928),0,9.05,0);part(new THREE.CylinderGeometry(2,2,.12,16),mat(0x3d3025),0,8.72,0);hat.scale.set(1,1,1);
+player.position.set(0,0,22);scene.add(player);
+
+let keys={},started=false,mouseX=0,mouseY=0,yaw=0,pitch=-.08,sprint=false,walkT=0;
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='shift')sprint=true});
+window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key.toLowerCase()==='shift')sprint=false});
+document.getElementById('start').onclick=()=>{started=true;document.getElementById('title').style.opacity=0;setTimeout(()=>document.getElementById('title').style.display='none',800);canvas.requestPointerLock?.()};
+canvas.addEventListener('click',()=>{if(started&&document.pointerLockElement!==canvas)canvas.requestPointerLock?.()});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){yaw-=e.movementX*.0022;pitch-=e.movementY*.0015;pitch=Math.max(-.55,Math.min(.35,pitch))}});
+
+// mobile stick
+let touchMove={x:0,y:0};const stick=document.getElementById('stick'),knob=document.getElementById('knob');let touchId=null;
+stick.addEventListener('touchstart',e=>{touchId=e.changedTouches[0].identifier;e.preventDefault()},{passive:false});
+stick.addEventListener('touchmove',e=>{for(let t of e.changedTouches)if(t.identifier===touchId){let r=stick.getBoundingClientRect(),dx=t.clientX-(r.left+r.width/2),dy=t.clientY-(r.height/2+r.top),l=Math.hypot(dx,dy)||1,m=Math.min(l,38);touchMove.x=dx/l*m/38;touchMove.y=dy/l*m/38;knob.style.transform=`translate(${dx/l*m}px,${dy/l*m}px)`}e.preventDefault()},{passive:false});
+stick.addEventListener('touchend',()=>{touchMove={x:0,y:0};knob.style.transform='';touchId=null});
+
+const clock=document.getElementById('time'),health=document.getElementById('health'),stamina=document.getElementById('stamina');let elapsed=0,energy=100,healthVal=100;
+function resize(){let w=innerWidth,h=innerHeight,ratio=w/h;r.setSize(w,h,false);camera.aspect=ratio;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+function animate(t){requestAnimationFrame(animate);let dt=Math.min(.033,(t-(animate.last||t))/1000);animate.last=t;if(started){elapsed+=dt;let forward=(keys.w?1:0)-(keys.s?1:0)-touchMove.y,strafe=(keys.d?1:0)-(keys.a?1:0)+touchMove.x;let l=Math.hypot(forward,strafe);if(l>1){forward/=l;strafe/=l}let speed=(sprint&&energy>2?13:7)*dt;if(forward||strafe){let sx=-Math.sin(yaw)*strafe+Math.cos(yaw)*forward,sz=-Math.cos(yaw)*strafe-Math.sin(yaw)*forward;player.position.x+=(-sx)*speed;player.position.z+=(-sz)*speed;player.position.x=Math.max(-330,Math.min(330,player.position.x));player.position.z=Math.max(-420,Math.min(260,player.position.z));player.rotation.y=yaw+Math.atan2(strafe,forward);walkT+=dt*(sprint&&energy>2?12:8);if(sprint&&energy>2)energy-=dt*14;else energy=Math.min(100,energy+dt*5)}else energy=Math.min(100,energy+dt*4);stamina.style.width=energy+'%';let hours=(18+elapsed*.035)%24,mins=Math.floor((hours%1)*60);clock.textContent=String(Math.floor(hours)).padStart(2,'0')+':'+String(mins).padStart(2,'0');horse.position.y=Math.sin(walkT*.5)*.15;}
+// third-person camera
+let target=new THREE.Vector3(player.position.x,player.position.y+7,player.position.z);let dist=24;camera.position.lerp(new THREE.Vector3(target.x-Math.sin(yaw)*dist,target.y+11-Math.tan(pitch)*5,target.z-Math.cos(yaw)*dist),started?0.09:0.03);camera.lookAt(target.x,target.y+(pitch*8),target.z);
+let sunT=elapsed*.01;sun.position.x=-180+Math.sin(sunT)*60;
+// location hints
+let x=player.position.x,z=player.position.z;if(z<-120&&Math.abs(x)<100){document.getElementById('town').textContent='محطة الشمال'}else if(z>0&&Math.abs(x)<50){document.getElementById('town').textContent='سانتا أندريا'}else if(x>150){document.getElementById('town').textContent='المرعى الأحمر'}else{document.getElementById('town').textContent='نهر ريو دل سانتو'}
+r.render(scene,camera)}animate(0);
+</script>
+</body></html>
